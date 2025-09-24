@@ -1,0 +1,61 @@
+# "org" ensures this Service is used with the correct Serverless Framework Access Key.
+org: zocom
+# "service" is the name of this project. This will also be added to your AWS resource names.
+service: fe24-upload-images-backend
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: eu-north-1
+  iam:
+    role: arn:aws:iam::497180550327:role/fe24-lecture-role
+  httpApi:
+    cors: true
+
+functions:
+  uploadImage:
+    handler: functions/uploadImage/index.handler
+    events:
+      - httpApi:
+          path: /upload
+          method: post
+  getImage:
+    handler: functions/getImage/index.handler
+    events:
+      - httpApi:
+          path: /images/{filename}
+          method: get
+  createThumbnail:
+    handler: functions/createThumbnail/index.handler
+    events:
+      - s3:
+          bucket: fe24-images-bucket
+          event: s3:ObjectCreated:*
+          rules:
+            - prefix: images/ # Trigga enbart eventet ObjectCreated om en fil skapas i mappen images
+          existing: true # Vår bucket finns redan och skapas nedan i resources
+
+resources:
+  Resources:
+    FE24ImagesBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: fe24-images-bucket
+        CorsConfiguration:
+          CorsRules:
+            - AllowedMethods:
+                - PUT
+                - GET
+                - HEAD
+              AllowedOrigins:
+                - http://localhost:5173
+              AllowedHeaders:
+                - "*"
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
+        OwnershipControls:
+          Rules:
+            - ObjectOwnership: BucketOwnerEnforced
